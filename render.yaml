@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: laals-kitchen-demo
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: DEMO_SESSION_SECRET
+        generateValue: true

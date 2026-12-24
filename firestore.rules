@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'amit7724098@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    // ---- Validation blueprints ----
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'slug', 'sortOrder', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'slug', 'description', 'imageUrl', 'iconKey', 'sortOrder', 'active', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 60 && data.slug.matches('^[a-z0-9-]+$')
+        && isOptionalString(data, 'description', 180)
+        && isOptionalString(data, 'imageUrl', 500)
+        && isOptionalString(data, 'iconKey', 40)
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.active is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll(['name', 'categoryId', 'price', 'isVeg', 'isAvailable', 'isFeatured', 'isBestseller', 'spiceLevel', 'sortOrder', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'categoryId', 'price', 'isVeg', 'isAvailable', 'isFeatured', 'isBestseller', 'isSamplePlaceholder', 'imageUrl', 'spiceLevel', 'sortOrder', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isOptionalString(data, 'description', 260)
+        && isValidId(data.categoryId)
+        && data.price is number && data.price >= 1 && data.price <= 10000
+        && data.isVeg is bool
+        && data.isAvailable is bool
+        && data.isFeatured is bool
+        && data.isBestseller is bool
+        && isOptionalBool(data, 'isSamplePlaceholder')
+        && isOptionalString(data, 'imageUrl', 500)
+        && data.spiceLevel in ['mild', 'medium', 'hot']
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.updatedAt == request.time;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll(['title', 'category', 'imageUrl', 'altText', 'sortOrder', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'imageUrl', 'altText', 'sortOrder', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500
+        && data.altText is string && data.altText.size() >= 1 && data.altText.size() <= 180
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.updatedAt == request.time;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll(['businessName', 'hindiName', 'heroHeadline', 'heroSubheading', 'phone', 'address', 'hours', 'updatedAt'])
+        && data.keys().hasOnly(['businessName', 'hindiName', 'tagline', 'heroHeadline', 'heroSubheading', 'aboutText', 'phone', 'whatsappNumber', 'address', 'plusCode', 'googleReviewsUrl', 'instagramUrl', 'facebookUrl', 'hours', 'updatedAt'])
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 80
+        && data.hindiName is string && data.hindiName.size() >= 1 && data.hindiName.size() <= 80
+        && isOptionalString(data, 'tagline', 180)
+        && data.heroHeadline is string && data.heroHeadline.size() >= 1 && data.heroHeadline.size() <= 100
+        && data.heroSubheading is string && data.heroSubheading.size() >= 1 && data.heroSubheading.size() <= 280
+        && isOptionalString(data, 'aboutText', 600)
+        && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30
+        && (!( 'whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 20 && data.whatsappNumber.matches('^[0-9]{0,20}$')))
+        && data.address is string && data.address.size() >= 5 && data.address.size() <= 300
+        && isOptionalString(data, 'plusCode', 80)
+        && isOptionalString(data, 'googleReviewsUrl', 400)
+        && isOptionalString(data, 'instagramUrl', 300)
+        && isOptionalString(data, 'facebookUrl', 300)
+        && data.hours is map
+        && data.hours.keys().hasAll(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'])
+        && data.hours.keys().hasOnly(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'])
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOrderCreate(data) {
+      return data.keys().hasAll(['orderNumber', 'customerName', 'customerPhone', 'fulfillmentType', 'items', 'subtotal', 'total', 'status', 'channel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orderNumber', 'customerName', 'customerPhone', 'fulfillmentType', 'deliveryAddress', 'notes', 'items', 'subtotal', 'total', 'status', 'channel', 'createdAt', 'updatedAt'])
+        && data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 30 && data.orderNumber.matches('^[a-zA-Z0-9\\-]+$')
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80
+        && data.customerPhone is string && data.customerPhone.size() >= 7 && data.customerPhone.size() <= 20
+        && data.fulfillmentType in ['pickup', 'delivery']
+        && isOptionalString(data, 'deliveryAddress', 300)
+        && (data.fulfillmentType != 'delivery' || ('deliveryAddress' in data && data.deliveryAddress is string && data.deliveryAddress.size() >= 5))
+        && isOptionalString(data, 'notes', 300)
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
+        && data.items[0] is map
+        && data.items[0].keys().hasAll(['itemId', 'name', 'price', 'quantity'])
+        && data.subtotal is number && data.subtotal >= 1 && data.subtotal <= 50000
+        && data.total is number && data.total >= 1 && data.total <= 50000
+        && data.status == 'pending'
+        && data.channel in ['web_inquiry', 'whatsapp']
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOrderUpdate(data) {
+      return data.keys().hasAll(['orderNumber', 'customerName', 'customerPhone', 'fulfillmentType', 'items', 'subtotal', 'total', 'status', 'channel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orderNumber', 'customerName', 'customerPhone', 'fulfillmentType', 'deliveryAddress', 'notes', 'items', 'subtotal', 'total', 'status', 'channel', 'createdAt', 'updatedAt'])
+        && data.status in ['pending', 'accepted', 'preparing', 'ready', 'completed', 'cancelled']
+        && isOptionalString(data, 'notes', 300)
+        && data.createdAt == existing().createdAt
+        && data.orderNumber == existing().orderNumber
+        && data.updatedAt == request.time;
+    }
+
+    // ---- Collection rules ----
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming());
+      allow update: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'imageUrl', 'iconKey', 'sortOrder', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(itemId) && isValidMenuItem(incoming());
+      allow update: if isAdmin() && isValidId(itemId) && isValidMenuItem(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'categoryId', 'price', 'isVeg', 'isAvailable', 'isFeatured', 'isBestseller', 'isSamplePlaceholder', 'imageUrl', 'spiceLevel', 'sortOrder', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /gallery/{imageId} {
+      allow get: if isValidId(imageId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(imageId) && isValidGalleryItem(incoming());
+      allow update: if isAdmin() && isValidId(imageId) && isValidGalleryItem(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'imageUrl', 'altText', 'sortOrder', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(imageId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(settingId) && isValidStoreSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && isValidStoreSettings(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'hindiName', 'tagline', 'heroHeadline', 'heroSubheading', 'aboutText', 'phone', 'whatsappNumber', 'address', 'plusCode', 'googleReviewsUrl', 'instagramUrl', 'facebookUrl', 'hours', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /orders/{orderId} {
+      // PII isolation: only verified admins may read, list, update, or delete orders
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId) && isValidOrderCreate(incoming());
+      allow update: if isAdmin() && isValidId(orderId) && isValidOrderUpdate(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+  }
+}

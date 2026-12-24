@@ -1,0 +1,6 @@
+{
+  "name": "Laal's Kitchen",
+  "description": "Chinese takeaway, fast food, crispy rolls, breakfast and delivery in Teliarganj & Govindpur, Prayagraj.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

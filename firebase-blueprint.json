@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "Category": {
+      "title": "Category",
+      "description": "A food menu category managed by administrators.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[a-z0-9-]+$" },
+        "description": { "type": "string", "maxLength": 180 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "iconKey": { "type": "string", "maxLength": 40 },
+        "sortOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "sortOrder", "active", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A dish offered by Laal's Kitchen.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 260 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "price": { "type": "number" },
+        "isVeg": { "type": "boolean" },
+        "isAvailable": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "isBestseller": { "type": "boolean" },
+        "isSamplePlaceholder": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "spiceLevel": { "type": "string", "enum": ["mild", "medium", "hot"] },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "categoryId", "price", "isVeg", "isAvailable", "isFeatured", "isBestseller", "spiceLevel", "sortOrder", "updatedAt"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "A photo showcased in the Laal's Kitchen food gallery.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "altText": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "imageUrl", "altText", "sortOrder", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Editable storefront copy, contact information, social links, and opening hours.",
+      "type": "object",
+      "properties": {
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hindiName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 180 },
+        "heroHeadline": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "heroSubheading": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "aboutText": { "type": "string", "maxLength": 600 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "whatsappNumber": { "type": "string", "maxLength": 20, "pattern": "^[0-9]{0,20}$" },
+        "address": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "plusCode": { "type": "string", "maxLength": 80 },
+        "googleReviewsUrl": { "type": "string", "maxLength": 400 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "facebookUrl": { "type": "string", "maxLength": 300 },
+        "hours": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessName", "hindiName", "heroHeadline", "heroSubheading", "phone", "address", "hours", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer food order request containing PII, readable only by administrators.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 30, "pattern": "^[a-zA-Z0-9\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "customerPhone": { "type": "string", "minLength": 7, "maxLength": 20 },
+        "fulfillmentType": { "type": "string", "enum": ["pickup", "delivery"] },
+        "deliveryAddress": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "preparing", "ready", "completed", "cancelled"] },
+        "channel": { "type": "string", "enum": ["web_inquiry", "whatsapp"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "customerName", "customerPhone", "fulfillmentType", "items", "subtotal", "total", "status", "channel", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Read-only admin authorization marker document.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["admin"] },
+        "email": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "Category" },
+      "description": "Public food categories; admin writable."
+    },
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "MenuItem" },
+      "description": "Public menu catalog; admin writable."
+    },
+    "/gallery/{imageId}": {
+      "schema": { "$ref": "GalleryItem" },
+      "description": "Public gallery photos; admin writable."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "StoreSettings" },
+      "description": "Storefront configuration and opening hours; admin writable."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "Order" },
+      "description": "Customer order requests; public create with strict pending validation, admin-only read/update/delete for PII isolation."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "AdminUser" },
+      "description": "Admin role markers; read own doc only, no client writes."
+    }
+  }
+}
